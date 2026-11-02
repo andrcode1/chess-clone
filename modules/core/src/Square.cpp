@@ -1,14 +1,20 @@
 #include "core/Square.hpp"
 
+#include <stdexcept>
+
 namespace chessboard
 {
 Square Square::fromAlgebraic(const std::string& algebraicForm)
 {
-    char fileChar = algebraicForm[0];
-    char rankChar = algebraicForm[1];
+    if (algebraicForm.size() != 2) {
+        throw std::invalid_argument("Algebraic square must be two characters");
+    }
 
-    int file = fileChar - 'a';
-    int rank = rankChar - '1';
+    int file = algebraicForm[0] - 'a';
+    int rank = algebraicForm[1] - '1';
+    if (!isOnBoard(file, rank)) {
+        throw std::invalid_argument("Algebraic square is outside the board");
+    }
 
     return Square(file, rank);
 }

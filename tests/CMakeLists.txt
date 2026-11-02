@@ -8,14 +8,15 @@ FetchContent_Declare(
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
 
+include(GoogleTest)
 enable_testing()
 
-add_executable(chess_tests core/test_placeholder.cpp)
-target_link_libraries(chess_tests GTest::gtest_main)
-target_include_directories(chess_tests PRIVATE
-    ${CMAKE_SOURCE_DIR}/modules/core/include
-    ${CMAKE_SOURCE_DIR}/modules/application/include
+add_executable(core_tests
+    core/TestSquare.cpp
+    core/TestEnPassant.cpp
 )
-
-include(GoogleTest)
-gtest_discover_tests(chess_tests)
+target_link_libraries(core_tests GTest::gtest_main chess_core)
+target_include_directories(core_tests PRIVATE
+    ${CMAKE_SOURCE_DIR}/modules/core/include
+)
+gtest_discover_tests(core_tests)

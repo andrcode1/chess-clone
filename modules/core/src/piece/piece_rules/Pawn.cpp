@@ -46,9 +46,9 @@ bool isPseudoLegalMovePawn(const Move& move, const Position& position, Color col
             return true;
         }
 
-        Square enPassantTarget = position.getEnPassantTarget();
-        if (enPassantTarget.rank() != -1 && enPassantTarget.file() != -1) {
-            if (enPassantTarget == move.squareTo) {
+        auto enPassantTarget = position.getEnPassantTarget();
+        if (enPassantTarget.has_value()) {
+            if (*enPassantTarget == move.squareTo) {
                 return true;
             }
         }
@@ -66,11 +66,18 @@ std::vector<Square> getPseudoLegalMovesPawn(const Square& square, Color color)
     int rank = square.rank();
     int direction = (color == Color::WHITE) ? 1 : -1;
     int startingRank = (color == Color::WHITE) ? 1 : 6;
+    int candidateRank = rank + direction;
 
-    moves.push_back(Square(file, rank + direction));
-    moves.push_back(Square(file - 1, rank + direction));
-    moves.push_back(Square(file + 1, rank + direction));
-    if (rank == startingRank) {
+    if (Square::isOnBoard(file, candidateRank)) {
+        moves.push_back(Square(file, candidateRank));
+    }
+    if (Square::isOnBoard(file - 1, candidateRank)) {
+        moves.push_back(Square(file - 1, candidateRank));
+    }
+    if (Square::isOnBoard(file + 1, candidateRank)) {
+        moves.push_back(Square(file + 1, candidateRank));
+    }
+    if (rank == startingRank && Square::isOnBoard(file, rank + 2 * direction)) {
         moves.push_back(Square(file, rank + 2 * direction));
     }
 

@@ -35,7 +35,7 @@ const CastlingRights& Position::getCastlingRights() const
 {
     return castlingRights_;
 }
-Square Position::getEnPassantTarget() const
+std::optional<Square> Position::getEnPassantTarget() const
 {
     return enPassantTarget_;
 }
@@ -50,10 +50,10 @@ void Position::setPieceAt(int file, int rank, Piece piece)
     board_[rank][file] = piece;
 }
 
-bool Position::isSquareAttacked(const Square squareTo, Color sideToMove) const
+bool Position::isSquareAttacked(const Square squareTo, Color enemyColor) const
 {
     const std::vector<Square>& attackingPieces =
-        (sideToMove == Color::WHITE) ? blackPieces_ : whitePieces_;
+        (enemyColor == Color::WHITE) ? whitePieces_ : blackPieces_;
 
     for (const Square& squareFrom : attackingPieces) {
         const Piece piece = getPieceAt(squareFrom);
@@ -91,12 +91,21 @@ void Position::updateBoard(const Move& move)
     int toRank = move.squareTo.rank();
     int toFile = move.squareTo.file();
 
-    board_[toRank][toFile] = board_[fromRank][fromFile];
+    const Piece movedPiece = board_[fromRank][fromFile];
+    const bool isEnPassant = typeOf(movedPiece) == PieceType::PAWN && enPassantTarget_ &&
+                             *enPassantTarget_ == move.squareTo &&
+                             board_[toRank][toFile] == Piece::NO_PIECE;
+
+    board_[toRank][toFile] = movedPiece;
     board_[fromRank][fromFile] = Piece::NO_PIECE;
-    Color movedPieceColor = colorOf(getPieceAt(move.squareTo));
+    Color movedPieceColor = colorOf(movedPiece);
 
     if (move.promotion != PieceType::NO_PIECE_TYPE) {
         board_[toRank][toFile] = makePiece(movedPieceColor, move.promotion);
+    }
+
+    if (isEnPassant) {
+        board_[fromRank][toFile] = Piece::NO_PIECE;
     }
 
     std::vector<Square>& movingPieces =
@@ -109,11 +118,13 @@ void Position::updateBoard(const Move& move)
         }
     }
 
+    const Square capturedSquare = isEnPassant ? Square(toFile, fromRank) : move.squareTo;
+
     std::vector<Square>& opponentPieces =
         (movedPieceColor == Color::WHITE) ? blackPieces_ : whitePieces_;
 
     opponentPieces.erase(
-        std::remove(opponentPieces.begin(), opponentPieces.end(), move.squareTo),
+        std::remove(opponentPieces.begin(), opponentPieces.end(), capturedSquare),
         opponentPieces.end());
 }
 
@@ -166,7 +177,7 @@ Position Position::makeMove(const Move& move)
         newCastlingRights(move.movedPieceType, sideToMove_, capturedPiece, move, castlingRights_);
 
     // If pawn moves two squares, set en passant target
-    newPosition.enPassantTarget_ = Square(-1, -1);
+    newPosition.enPassantTarget_ = std::nullopt;
     if (move.movedPieceType == PieceType::PAWN) {
         int rankDiff = std::abs(move.squareTo.rank() - move.squareFrom.rank());
         if (rankDiff == 2) {
@@ -417,11 +428,10 @@ std::string Position::getFEN() const
     fen += castling.empty() ? "-" : castling;
     fen += " ";
 
-    if (enPassantTarget_.rank() == -1 || enPassantTarget_.file() == -1) {
+    if (!enPassantTarget_.has_value()) {
         fen += "-";
     } else {
-        fen += static_cast<char>('a' + enPassantTarget_.file());
-        fen += std::to_string(enPassantTarget_.rank() + 1);
+        fen += enPassantTarget_->toAlgebraic();
     }
     fen += " ";
 
@@ -479,7 +489,7 @@ void Position::setFromFEN(const std::string& fen)
     castlingRights_.blackQueenSide = (castling.find('q') != std::string::npos);
 
     if (enPassant == "-") {
-        enPassantTarget_ = Square(-1, -1);
+        enPassantTarget_ = std::nullopt;
     } else {
         int enPassantFile = enPassant[0] - 'a';
         int enPassantRank = enPassant[1] - '1';

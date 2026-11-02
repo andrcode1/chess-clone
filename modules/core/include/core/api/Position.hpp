@@ -4,6 +4,7 @@
 #include "core/Piece.hpp"
 #include <vector>
 #include <string>
+#include <optional>
 
 namespace chessboard
 {
@@ -29,15 +30,12 @@ private:
 
     CastlingRights castlingRights_;
 
-    Square enPassantTarget_;
+    std::optional<Square> enPassantTarget_;
     int halfMoveClock_;
     int fullmoveCounter_;
 
 public:
-    Position()
-        : sideToMove_(Color::WHITE), halfMoveClock_(0), fullmoveCounter_(1),
-          enPassantTarget_(-1, -1)
-    {}
+    Position() : sideToMove_(Color::WHITE), halfMoveClock_(0), fullmoveCounter_(1) {}
 
     Position(const Position&) = default;
     Position& operator=(const Position&) = default;
@@ -50,7 +48,7 @@ public:
     int getHalfmoveClock() const;
     int getFullmoveCounter() const;
     const CastlingRights& getCastlingRights() const;
-    Square getEnPassantTarget() const;
+    std::optional<Square> getEnPassantTarget() const;
 
     void setSideToMove(Color side);
     void setPieceAt(int file, int rank, Piece piece);
@@ -62,7 +60,7 @@ public:
         const Move& move,
         const CastlingRights& currentRights) const;
 
-    bool isSquareAttacked(const Square squareTo, Color sideToMove) const;
+    bool isSquareAttacked(const Square squareTo, Color enemyColor) const;
     bool isKingInCheck(Color side) const;
     void updateBoard(const Move& move);
     bool isLegalMove(const Move& move, const Position& positionAfterMove) const;

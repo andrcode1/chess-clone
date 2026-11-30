@@ -2,8 +2,10 @@
 #include "TokenizationErrorException.hpp"
 
 #include <cctype>
+#include <optional>
 #include <regex>
 #include <string>
+#include <string_view>
 
 namespace
 {
@@ -49,6 +51,51 @@ void consume(char c, int& line, int& column)
     }
 }
 
+void updateMode(TokenType type, LexerMode& mode)
+{
+    if (type == TokenType::LSqBracket) {
+        mode = LexerMode::TAG;
+    } else if (type == TokenType::RSqBracket) {
+        mode = LexerMode::GAME;
+    }
+}
+
+std::optional<Token> tryLexToken(
+    std::string_view pgn,
+    size_t& pos,
+    int& line,
+    int& column,
+    LexerMode& mode,
+    int tokenLine,
+    int tokenColumn)
+{
+    for (const auto& rule : rules) {
+        if (rule.mode != mode) {
+            continue;
+        }
+
+        std::match_results<std::string_view::const_iterator> match;
+        if (!std::regex_search(
+                pgn.begin() + pos,
+                pgn.end(),
+                match,
+                rule.pattern,
+                std::regex_constants::match_continuous)) {
+            continue;
+        }
+
+        for (auto it = match[0].first; it != match[0].second; ++it) {
+            consume(*it, line, column);
+        }
+        pos += static_cast<size_t>(match[0].length());
+
+        updateMode(rule.type, mode);
+        return Token{rule.type, match[0].str(), tokenLine, tokenColumn};
+    }
+
+    return std::nullopt;
+}
+
 } // namespace
 
 std::vector<Token> tokenize(std::string_view pgn)
@@ -66,42 +113,12 @@ std::vector<Token> tokenize(std::string_view pgn)
             continue;
         }
 
-        int tokenLine = line;
-        int tokenColumn = column;
-        bool matched = false;
+        const int tokenLine = line;
+        const int tokenColumn = column;
 
-        for (const auto& rule : rules) {
-            if (rule.mode != mode) {
-                continue;
-            }
-
-            std::match_results<std::string_view::const_iterator> match;
-            if (std::regex_search(
-                    pgn.begin() + pos,
-                    pgn.end(),
-                    match,
-                    rule.pattern,
-                    std::regex_constants::match_continuous)) {
-                matched = true;
-
-                for (auto it = match[0].first; it != match[0].second; ++it) {
-                    consume(*it, line, column); // TokenType::Comment can contain new lines
-                }
-                pos += static_cast<size_t>(match[0].length());
-
-                tokens.push_back(Token{rule.type, match[0].str(), tokenLine, tokenColumn});
-
-                if (rule.type == TokenType::LSqBracket) {
-                    mode = LexerMode::TAG;
-                } else if (rule.type == TokenType::RSqBracket) {
-                    mode = LexerMode::GAME;
-                }
-
-                break;
-            }
-        }
-
-        if (!matched) {
+        if (auto token = tryLexToken(pgn, pos, line, column, mode, tokenLine, tokenColumn)) {
+            tokens.push_back(*token);
+        } else {
             throw TokenizationErrorException(tokenLine, tokenColumn);
         }
     }

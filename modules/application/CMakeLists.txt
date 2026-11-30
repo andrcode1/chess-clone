@@ -1,5 +1,6 @@
 set(SOURCES
-    src/play/Game.cpp)
+    src/play/Game.cpp
+    src/pgn/Lexer.cpp)
 
 add_library(chess_application STATIC ${SOURCES})
 

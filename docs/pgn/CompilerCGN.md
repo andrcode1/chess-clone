@@ -32,7 +32,119 @@ PGN (Portable Game Notation) is the standard text format for recording chess gam
 
 ### Definition in grammar formalism
 
-TODO
+G = (N, T, P, S)
+
+N =
+
+```text
+{
+  <PGN-database>,
+  <PGN-game>,
+  <tag-section>,
+  <tag-pair>,
+  <tag-name>,
+  <tag-value>,
+  <movetext-section>,
+  <element-sequence>,
+  <element>,
+  <recursive-variation>,
+  <game-termination>,
+  <move-number-indication>,
+  <dots>,
+  <numeric-annotation-glyph>,
+  <SAN-move>,
+  <move-body>,
+  <piece-move>,
+  <pawn-move>,
+  <castling>,
+  <piece>,
+  <disambiguation>,
+  <capture>,
+  <promotion>,
+  <promotion-piece>,
+  <check>,
+  <suffix-annotation>,
+  <square>,
+  <file>,
+  <rank>
+}
+```
+
+T =
+
+```text
+{
+  identifier, string, integer, comment   
+  a, b, c, d, e, f, g, h                 files
+  0, 1, 2, 3, 4, 5, 6, 7, 8              ranks and results
+  K, Q, R, B, N                          pieces
+  O, x, =, +, #, -                       castling, capture, promotion, check
+  !, ?                                   suffix annotations
+  [, ], (, ), ., $, /, *                 tag brackets, variation brackets, move numbers, NAGs, results
+}
+```
+
+P =
+
+Game structure:
+
+```text
+<PGN-database>        → <PGN-game> <PGN-database> | ε
+<PGN-game>            → <tag-section> <movetext-section>
+<tag-section>         → <tag-pair> <tag-section> | ε
+<tag-pair>            → [ <tag-name> <tag-value> ]
+<tag-name>            → identifier
+<tag-value>           → string
+<movetext-section>    → <element-sequence> <game-termination>
+<element-sequence>    → <element> <element-sequence> | <recursive-variation> <element-sequence> | ε
+<element>             → <move-number-indication> | <SAN-move> | <numeric-annotation-glyph> | comment
+<recursive-variation> → ( <element-sequence> )
+<game-termination>    → 1-0 | 0-1 | 1/2-1/2 | *
+```
+
+Move numbers and annotations:
+
+```text
+<move-number-indication>   → integer <dots>
+<dots>                     → . <dots> | .
+<numeric-annotation-glyph> → $ integer
+```
+
+SAN moves:
+
+```text
+<SAN-move>          → <move-body> <check> <suffix-annotation>
+<move-body>         → <piece-move> | <pawn-move> | <castling>
+<piece-move>        → <piece> <disambiguation> <capture> <square>
+<pawn-move>         → <square> <promotion> | <file> x <square> <promotion>
+<castling>          → O-O | O-O-O
+<piece>             → K | Q | R | B | N
+<disambiguation>    → <file> | <rank> | <square> | ε
+<capture>           → x | ε
+<promotion>         → = <promotion-piece> | ε
+<promotion-piece>   → Q | R | B | N
+<check>             → + | # | ε
+<suffix-annotation> → ! | ? | !! | ?? | !? | ?! | ε
+```
+
+Basic symbols:
+
+```text
+<square> → <file> <rank>
+<file>   → a | b | c | d | e | f | g | h
+<rank>   → 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8
+```
+
+S = `<PGN-database>`
+
+The four token terminals are recognised by the lexer and are not broken down further by the grammar:
+
+| Token        | Regular expression        | Meaning                                                                          |
+| ------------ | ------------------------- | -------------------------------------------------------------------------------- |
+| `identifier` | `[A-Za-z][A-Za-z0-9_]*`   | A tag name, such as `Event` or `WhiteElo`                                        |
+| `string`     | `"([^"\\]\|\\["\\])*"`    | A tag value in double quotes. Printable characters only; `"` and `\` are written as `\"` and `\\` |
+| `integer`    | `[0-9]+`                  | A move number or NAG number                                                      |
+| `comment`    | `\{[^}]*\}`               | Any text in braces, not containing `}`                                           |
 
 ## 3. CGN
 
@@ -61,9 +173,7 @@ A file is zero or more games. Each game is a header, a starting position, and a 
 | Tags     | varies  | Zero or more extra tags, each `01` followed by two strings: name and value |
 | End      | 1 byte  | `00`                                                            |
 
-An empty string (just `00`) means the value is unknown, which PGN writes as `"?"`.
-
-#### Starting position
+#### Start
 
 | Bytes         | Meaning                        |
 | ------------- | ------------------------------ |
@@ -76,8 +186,6 @@ Every element of the move list is a 16-bit word. An element can be:
 
 - a move 
 - a control code.
-
-A move word has this layout. Bits are numbered from the least significant bit. The word is written as two bytes: first byte is bits 0–7, second byte is bits 8–15.
 
 ```text
 bit:  0 ... 5   6 ... 11   12  13   14  15
@@ -141,8 +249,7 @@ B6 0B                               g7-g6
 00 00                             end of game
 ```
 
-`1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0` is 43 bytes in PGN and 16 bytes in CGN.
 
-### Definition in grammar formalism
+``1. e4 e5 2. Bc4 Nc6 3. Qh5 Nf6 4. Qxf7# 1-0`` is 43 bytes in PGN and 16 bytes in CGN.
 
-TODO
+### Translation scheme

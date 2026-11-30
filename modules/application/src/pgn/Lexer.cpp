@@ -60,6 +60,12 @@ void updateMode(TokenType type, LexerMode& mode)
     }
 }
 
+bool isMoveDelimiter(char c)
+{
+    return std::isspace(static_cast<unsigned char>(c)) ||
+           c == '!' || c == '?' || c == ')' || c == '(' || c == '{' || c == '$';
+}
+
 std::optional<Token> tryLexToken(
     std::string_view pgn,
     size_t& pos,
@@ -90,6 +96,11 @@ std::optional<Token> tryLexToken(
         pos += static_cast<size_t>(match[0].length());
 
         updateMode(rule.type, mode);
+        
+        if (rule.type == TokenType::SanMove && pos < pgn.size() && !isMoveDelimiter(pgn[pos])) {
+            return std::nullopt; // after sanMove we can have either space or other delimeters
+        }
+        
         return Token{rule.type, match[0].str(), tokenLine, tokenColumn};
     }
 
